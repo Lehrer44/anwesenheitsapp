@@ -19,6 +19,8 @@ jobs:
       VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
       VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
       VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+      # Only a true/false flag; the key itself stays in the secret.
+      HAS_FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,6 +38,18 @@ jobs:
       - run: npm run test:rules
       - run: node scripts/check-config.mjs
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      # Publish the tested Firestore rules before the new app version goes live.
+      # Rules stay backwards compatible with the previous app version.
+      - uses: google-github-actions/auth@v2
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && env.HAS_FIREBASE_SERVICE_ACCOUNT == 'true'
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - name: Deploy Firestore rules
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && env.HAS_FIREBASE_SERVICE_ACCOUNT == 'true'
+        run: npx firebase deploy --only firestore:rules --project "$VITE_FIREBASE_PROJECT_ID" --non-interactive
+      - name: Firestore rules not deployed
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && env.HAS_FIREBASE_SERVICE_ACCOUNT != 'true'
+        run: echo "::warning::FIREBASE_SERVICE_ACCOUNT secret is missing; firestore.rules were not deployed."
       - run: npm run build
       - uses: actions/configure-pages@v5
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

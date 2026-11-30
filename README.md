@@ -125,6 +125,17 @@ Die Kursleitung führt Meldungen und historische Teilnehmerlisten für Anzeige/E
 
 Die Security Rules sind ein getesteter Prototyp. Vor breiter Verteilung der Links sind insbesondere die Regeln und die reale Firebase-Konfiguration noch einmal zu prüfen. Die Prüfung ersetzt keine Zusage vollständiger Fehlerfreiheit.
 
+## Firestore-Regeln automatisch veröffentlichen
+
+Nach jedem Merge nach `main` veröffentlicht der GitHub-Workflow `firestore.rules` nach bestandenen Tests, noch vor der neuen App-Version. Dafür einmalig ein Dienstkonto einrichten:
+
+1. Google Cloud Console → IAM und Verwaltung → Dienstkonten → im Firebase-Projekt ein Dienstkonto anlegen, z. B. `github-rules-deploy`.
+2. Rollen **Firebase Rules Admin** und **Service Usage Consumer** vergeben (keine weiteren).
+3. Beim Dienstkonto → Schlüssel → Schlüssel hinzufügen → JSON herunterladen.
+4. GitHub → Repository → Settings → Secrets and variables → Actions → New repository secret: Name `FIREBASE_SERVICE_ACCOUNT`, Inhalt der JSON-Datei. Die heruntergeladene Datei danach löschen.
+
+Ohne dieses Secret läuft der Workflow weiter und zeigt nur eine Warnung; die Regeln müssen dann manuell mit `firebase deploy --only firestore:rules` veröffentlicht werden.
+
 ## Lokal und Tests
 
 Node 24 und Java 21 für den Firestore-Emulator verwenden:
