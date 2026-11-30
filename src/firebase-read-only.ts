@@ -1,8 +1,8 @@
-import {collection,doc,getDoc,onSnapshot,onSnapshotsInSync,runTransaction,serverTimestamp,setDoc,type Firestore,type Unsubscribe} from 'firebase/firestore';
+import {collection,deleteField,doc,getDoc,onSnapshot,onSnapshotsInSync,runTransaction,serverTimestamp,setDoc,type Firestore,type Unsubscribe} from 'firebase/firestore';
 import {tokenHash,type Channel,type Lesson} from './firebase-data.ts';
 import {ownerAction} from './firebase-repository.ts';
 import {readOnlyState,readOnlySummary,readOnlySession} from './read-only-data.ts';
-import type {State} from './model.ts';
+import {cleanCounts,type State} from './model.ts';
 
 const invalid=()=>Error('Dieser Leselink ist nicht mehr gültig oder wurde widerrufen.');
 export async function getReadOnlyLink(db:Firestore,course:string){
@@ -46,7 +46,7 @@ export function watchReadOnlyCourse(db:Firestore,uid:string,course:string,hash:s
  return ()=>{stopped=true;stops.forEach(stop=>stop());};
 }
 // Shared by class submissions and emulator tests. No read of the full course is needed.
-export async function submitClassReport(db:Firestore,hash:string,course:string,date:string,marks:Record<string,string>){
+export async function submitClassReport(db:Firestore,hash:string,course:string,date:string,marks:Record<string,string>,counts:Record<string,string>={}){
  async function submit(mirror:boolean){
   await runTransaction(db,async tx=>{
    const parent=await tx.get(doc(db,'channels',hash)),ref=doc(db,'channels',hash,'lessons',date),snap=await tx.get(ref);
@@ -56,7 +56,9 @@ export async function submitClassReport(db:Firestore,hash:string,course:string,d
    if(lesson.cancelled)throw Error('Dieser Unterricht fällt aus.');
    if(!lesson.rosterIds.length)throw Error('Für diese Klasse sind keine Schüler zugeteilt.');
    if(!marks||lesson.rosterIds.length!==Object.keys(marks).length||lesson.rosterIds.some(id=>!['anwesend','abwesend','entschuldigt'].includes(marks[id])))throw Error('Bitte die Anwesenheit vollständig prüfen.');
-   tx.update(ref,{marks,reportedAt:serverTimestamp()});
+   if(Object.keys(counts||{}).some(id=>!lesson.rosterIds.includes(id))||Object.keys(cleanCounts(counts,lesson.rosterIds)).length!==Object.keys(counts||{}).length)throw Error('Zahlen dürfen nur aus bis zu vier Ziffern bestehen.');
+   const numbers=cleanCounts(counts,lesson.rosterIds);
+   tx.update(ref,{marks,counts:Object.keys(numbers).length?numbers:deleteField(),reportedAt:serverTimestamp()});
    if(mirror){
     const fields:Record<string,unknown>={groupId:channel.groupId,reportedAt:serverTimestamp()};
     for(const id of lesson.rosterIds)fields['marks.'+id]=marks[id];

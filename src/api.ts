@@ -44,7 +44,7 @@ export async function courseRequest(body:any,access:Access):Promise<Data>{
   if(body){
    if(body.action!=='submit')throw Error('Nur die eigene Klassenmeldung ist erlaubt.');
    await groupUser();const {db}=services(),hash=await tokenHash(access.token);
-   await submitClassReport(db,hash,access.course,String(body.date),body.marks);
+   await submitClassReport(db,hash,access.course,String(body.date),body.marks,body.counts);
   }
   return await groupRead(access);
  }

@@ -386,3 +386,8 @@
  .history-mark{width:22px;height:22px}
 }
 .login-card form>label:first-child{margin-top:0}
+/* Optional number per pupil: small field left of the status buttons, third line in table cells. */
+.group-panel .count-input{flex:0 0 52px;width:52px;min-width:0;min-height:36px;padding:0 4px;border:1px solid #9aafa2;border-radius:7px;background:#fff;color:#1f3a2e;font-size:15px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+.group-panel .count-input:focus{outline:2px solid #17643b;outline-offset:1px}
+.status-label-count{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+@media(max-width:760px){.group-panel .count-input{flex:0 0 42px;width:42px;height:42px;min-height:42px;font-size:16px;padding:0 2px}}

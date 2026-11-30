@@ -9,11 +9,13 @@ service cloud.firestore {
   //   version:int>=0, dates:list<=1000. Regular owners filter ownerUid; administrators may list all.
   // courses/{id}/private/config: students:list<=5000, groups:list<=30, demo:bool.
   // courses/{id}/sessions/{date}: date, cancelled<=200, roster<=5000,
-  //   marks:map of student ID -> status, reports:map<=30. Owner only.
+  //   marks:map of student ID -> status, reports:map<=30, optional counts. Owner only.
+  // counts (optional, sessions + lessons): student ID -> digit string; keys only
+  //   for marked/rostered pupils. Value format is checked by the clients.
   // channels/{sha256 bearer token}: ownerUid, courseId, groupId (immutable),
   //   title, group (no token), students<=5000, active:bool. Never enumerate.
   // channels/{hash}/lessons/{date}: ownerUid, courseId, groupId, date,
-  //   cancelled, roster, rosterIds, marks, reportedAt:timestamp|null.
+  //   cancelled, roster, rosterIds, marks, reportedAt:timestamp|null, optional counts.
   // Groups can only replace their own complete marks + server timestamp.
   // A channel path is a bearer credential, just like the existing secret link.
   // Read-only sharing: shares/{hash}: ownerUid,courseId; exact get only.
@@ -60,8 +62,12 @@ service cloud.firestore {
   function marks(d) {
    return d is map && d.size()<=5000 && d.values().hasOnly(['anwesend','abwesend','entschuldigt']);
   }
+  function counts(d,ids) {
+   return !('counts' in d) || (d.counts is map && d.counts.size()<=5000 && d.counts.keys().hasOnly(ids));
+  }
   function validSession(d,day) {
-   return d.keys().hasAll(['date','cancelled','roster','marks','reports']) && d.keys().hasOnly(['date','cancelled','roster','marks','reports'])
+   return d.keys().hasAll(['date','cancelled','roster','marks','reports']) && d.keys().hasOnly(['date','cancelled','roster','marks','reports','counts'])
+    && counts(d,d.marks.keys())
     && date(day) && d.date==day && text(d.cancelled,200)
     && d.roster is list && d.roster.size()<=5000 && marks(d.marks)
     && d.reports is map && d.reports.size()<=30;
@@ -80,7 +86,8 @@ service cloud.firestore {
   }
   function validLesson(d,day) {
    return d.keys().hasAll(['ownerUid','courseId','groupId','date','cancelled','roster','rosterIds','marks','reportedAt'])
-    && d.keys().hasOnly(['ownerUid','courseId','groupId','date','cancelled','roster','rosterIds','marks','reportedAt'])
+    && d.keys().hasOnly(['ownerUid','courseId','groupId','date','cancelled','roster','rosterIds','marks','reportedAt','counts'])
+    && counts(d,d.rosterIds)
     && id(d.ownerUid) && id(d.courseId) && id(d.groupId) && date(day) && d.date==day && text(d.cancelled,200)
     && d.roster is list && d.roster.size()<=5000
     && d.rosterIds is list && d.rosterIds.size()==d.roster.size() && d.rosterIds.toSet().size()==d.rosterIds.size()
@@ -209,7 +216,7 @@ service cloud.firestore {
       && boundToChannel(request.resource.data,hash)
       && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['ownerUid','courseId','groupId','date']))
      || (activeChannel(hash) && resource.data.cancelled=='' && resource.data.rosterIds.size()>0
-      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['marks','reportedAt'])
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['marks','reportedAt','counts'])
       && request.resource.data.marks.keys().hasAll(resource.data.rosterIds)
       && request.resource.data.reportedAt==request.time && sharedReport(request.resource.data,day)));
     allow delete: if manages(resource.data.ownerUid) && owner(resource.data.courseId);

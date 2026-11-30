@@ -1,10 +1,10 @@
 import {readOnlySummary,readOnlySession} from './read-only-data.ts';
 import {Timestamp} from 'firebase/firestore';
-import {groupView, type State, type Status, type Student} from './model.ts';
+import {cleanCounts,groupView, type State, type Status, type Student} from './model.ts';
 
 export type Course = {ownerUid:string,title:string,version:number,dates:string[]};
 export type Channel = {ownerUid:string,courseId:string,groupId:string,title:string,group:State['groups'][number],students:Student[],active:boolean};
-export type Lesson = {ownerUid:string,courseId:string,groupId:string,date:string,cancelled:string,roster:Student[],rosterIds:string[],marks:Record<string,Status>,reportedAt:Timestamp|null};
+export type Lesson = {ownerUid:string,courseId:string,groupId:string,date:string,cancelled:string,roster:Student[],rosterIds:string[],marks:Record<string,Status>,reportedAt:Timestamp|null,counts?:Record<string,string>};
 export type Documents = Map<string,any>;
 export const clean = <T>(value:T):T => JSON.parse(JSON.stringify(value));
 // Firestore may return map keys in a different order than the browser created them.
@@ -23,7 +23,9 @@ export function mergeLessons(state:State,lessons:Lesson[]):State {
   // The authoritative current roster comes from the owner, never from submissions.
   const ids=day.roster.filter(p=>p.group===lesson.groupId).map(p=>p.id);
   if(!equal(ids,lesson.rosterIds))continue;
-  for(const id of ids){delete day.marks[id];if(lesson.marks[id])day.marks[id]=lesson.marks[id];}
+  const counts={...day.counts||{}},reported=cleanCounts(lesson.counts,ids.filter(id=>lesson.marks[id]));
+  for(const id of ids){delete day.marks[id];delete counts[id];if(lesson.marks[id])day.marks[id]=lesson.marks[id];}
+  Object.assign(counts,reported);if(Object.keys(counts).length)day.counts=counts;else delete day.counts;
   delete day.reports[lesson.groupId];
   if(lesson.reportedAt)day.reports[lesson.groupId]=lesson.reportedAt.toDate().toISOString();
  }
@@ -33,6 +35,7 @@ export function groupState(channel:Channel,lessons:Lesson[]):State {
  return {title:channel.title,groups:[channel.group],students:channel.students,sessions:lessons.map(d=>({
   date:d.date,cancelled:d.cancelled,roster:d.roster,marks:d.marks,
   reports:d.reportedAt?{[channel.groupId]:d.reportedAt.toDate().toISOString()}:{},
+  ...(Object.keys(cleanCounts(d.counts,d.rosterIds)).length?{counts:cleanCounts(d.counts,d.rosterIds)}:{}),
  })).sort((a,b)=>a.date.localeCompare(b.date))};
 }
 export async function documentsFor(state:State,courseId:string,ownerUid:string,version:number):Promise<Documents> {
@@ -49,7 +52,7 @@ export async function documentsFor(state:State,courseId:string,ownerUid:string,v
   out.set(path,{ownerUid,courseId,groupId:g.id,title:s.title,group:clean(view.groups[0]),students:view.students,active:true} satisfies Channel);
   for(const d of view.sessions)out.set(path+'/lessons/'+d.date,{
    ownerUid,courseId,groupId:g.id,date:d.date,cancelled:d.cancelled,roster:d.roster,rosterIds:d.roster.map(p=>p.id),marks:d.marks,
-   reportedAt:d.reports[g.id]?Timestamp.fromDate(new Date(d.reports[g.id])):null,
+   reportedAt:d.reports[g.id]?Timestamp.fromDate(new Date(d.reports[g.id])):null,...(d.counts?{counts:d.counts}:{}),
   } satisfies Lesson);
  }
  return out;

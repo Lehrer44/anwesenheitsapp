@@ -173,6 +173,10 @@ Datum und „Zuletzt gesendet“ stehen in einer gemeinsamen Zeile; Klassenname,
 
 Neben der Terminauswahl öffnet **Verlauf** (auf dem Handy nur das Symbol) ein reines Anzeigefenster mit allen bereits abgesendeten Terminen der eigenen Klasse. Ausgefallene und noch nicht gesendete Termine erscheinen nicht. Der neueste Termin steht direkt neben den Namen; Namen und Zähler bleiben beim seitlichen Scrollen sichtbar. Farbige Felder zeigen anwesend (Haken, grün), abwesend (Kreuz, rot) und entschuldigt (Dokument, blau); „–“ bedeutet, dass die Person an diesem Termin nicht zur Klasse gehörte. Die Spalte „غياب“ zählt die unentschuldigten Fehlzeiten in den angezeigten Terminen. Das Fenster enthält keine Bedienelemente zum Ändern und nutzt nur die Daten, die der Klassenlink ohnehin lesen darf.
 
+## Zahl je Schüler
+
+Links neben den Statusbuttons der Klassenansicht steht ein optionales Feld für eine Zahl (nur Ziffern, höchstens vier). Sie wird zusammen mit der Anwesenheit gesendet und erscheint in der Tabelle der Kursleitung und in der Klassenvorschau als dritte Zeile unter der Statusangabe. Ein leeres Feld speichert nichts; erneutes Senden ohne Zahl entfernt sie wieder. Wird ein Status gelöscht oder ein Termin zurückgesetzt, entfällt auch die Zahl. Die Zahl wird im Feld `counts` des Termins (`sessions`, `lessons`) gespeichert; die Regeln erlauben Einträge nur für Schüler der eigenen Klasse. Das Ziffernformat prüfen die Clients. Leselink und Excel-Export enthalten die Zahl nicht.
+
 ## Seitenwahl und bestätigte Änderungen
 
 Die Verwaltung merkt sich die Seite im URL-Parameter `view` (Übersicht, Tabelle oder Links). Neuladen erhält die aktuelle Seite. Persönliche Klassenlinks bleiben unverändert und enthalten weiterhin keine Verwaltungsnavigation.
