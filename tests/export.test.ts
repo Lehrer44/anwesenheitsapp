@@ -71,4 +71,13 @@ const allStatuses=structuredClone(s);
 allStatuses.sessions=Array.from({length:6},(_,i)=>({...structuredClone(s.sessions[0]),date:`2026-12-0${i+1}`,marks:Object.fromEntries(s.students.map(p=>[p.id,['anwesend','abwesend','entschuldigt'][i%3]])) as State['sessions'][number]['marks']}));
 assertStatusBorders(allStatuses);
 
-console.log('Export checks passed: reference layout, RTL, class numbering, colors/borders, statuses, counters, literal custom labels, date filtering, empty and wide exports.');
+{
+ const n=structuredClone(s),day=n.sessions[1];day.counts={[n.students[0].id]:'12',[n.students[1].id]:'7',[n.students[2].id]:'x9'};
+ const xml=entries(makeXlsx(n))['xl/worksheets/sheet1.xml'];
+ assert.match(cell(xml,'D3').body,/<t xml:space="preserve">12<\/t>/,'present cell shows only the number');
+ assert.match(xml,/<c r="D4" s="\d+" t="inlineStr"><is><t xml:space="preserve">abwesend\n7<\/t><\/is><\/c>/,'number on a second line below the status');
+ assert.equal(cell(xml,'E4').body,'<v>1</v>','counter stays correct without COUNTIF when absent cells carry numbers');
+ assert.match(cell(xml,'D6').body,/>entschuldigt<\/t>/,'invalid numbers are not exported');
+ assert.match(xml,/<row r="3" ht="33"/);assert.match(xml,/<row r="5" ht="22.05"/);
+}
+console.log('Export checks passed: optional numbers, reference layout, RTL, class numbering, colors/borders, statuses, counters, literal custom labels, date filtering, empty and wide exports.');

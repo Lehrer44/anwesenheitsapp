@@ -175,7 +175,7 @@ Neben der Terminauswahl öffnet **Verlauf** (auf dem Handy nur das Symbol) ein r
 
 ## Zahl je Schüler
 
-Links neben den Statusbuttons der Klassenansicht steht ein optionales Feld für eine Zahl (nur Ziffern, höchstens vier). Sie wird zusammen mit der Anwesenheit gesendet und erscheint in der Tabelle der Kursleitung und in der Klassenvorschau als dritte Zeile unter der Statusangabe. Ein leeres Feld speichert nichts; erneutes Senden ohne Zahl entfernt sie wieder. Wird ein Status gelöscht oder ein Termin zurückgesetzt, entfällt auch die Zahl. Die Zahl wird im Feld `counts` des Termins (`sessions`, `lessons`) gespeichert; die Regeln erlauben Einträge nur für Schüler der eigenen Klasse. Das Ziffernformat prüfen die Clients. Leselink und Excel-Export enthalten die Zahl nicht.
+Links neben den Statusbuttons der Klassenansicht steht ein optionales Feld für eine Zahl (nur Ziffern, höchstens vier). Sie wird zusammen mit der Anwesenheit gesendet und erscheint in der Tabelle der Kursleitung und in der Klassenvorschau als dritte Zeile unter der Statusangabe. Ein leeres Feld speichert nichts; erneutes Senden ohne Zahl entfernt sie wieder. Wird ein Status gelöscht oder ein Termin zurückgesetzt, entfällt auch die Zahl. Die Zahl wird im Feld `counts` des Termins (`sessions`, `lessons`) gespeichert; die Regeln erlauben Einträge nur für Schüler der eigenen Klasse. Das Ziffernformat prüfen die Clients. Im Excel-Export steht die Zahl als zweite Zeile unter dem Zellinhalt (bei „anwesend“ allein); solche Zeilen werden etwas höher. Enthält eine Abwesenheitszelle eine Zahl, gibt die Zählerspalte die Anzahl direkt statt per COUNTIF aus. Der Leselink enthält die Zahl nicht.
 
 ## Seitenwahl und bestätigte Änderungen
 
