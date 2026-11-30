@@ -2,7 +2,26 @@ import {sessionDates} from './calendar.ts';
 export type Student={id:string,name:string,group:string,archived?:boolean};
 export type Group={id:string,name:string,leader:string,leaderId?:string,helperId?:string,leaderNeedsSelection?:boolean,token?:string};
 export type Status='anwesend'|'abwesend'|'entschuldigt';
-export type Session={date:string,cancelled:string,roster:Student[],marks:Record<string,Status>,reports:Record<string,string>};
+export type Session={date:string,cancelled:string,roster:Student[],marks:Record<string,Status>,reports:Record<string,string>,counts?:Record<string,string>};
+// Optional per-pupil number entered with a class report: digits only, at most four.
+export const countPattern=/^[0-9]{1,4}$/;
+export function cleanCounts(raw:unknown,ids:string[]):Record<string,string>{
+ if(!raw||typeof raw!=='object')return {};
+ const source=raw as Record<string,unknown>;
+ return Object.fromEntries(ids.filter(id=>typeof source[id]==='string'&&countPattern.test(source[id] as string)).map(id=>[id,source[id] as string]));
+}
+export function attendanceCounts(session?:Session):Record<string,string>{
+ if(!session||session.cancelled)return {};
+ return cleanCounts(session.counts,session.roster.map(p=>p.id));
+}
+// Counts only exist next to a mark; an empty map is never stored.
+function pruneCounts(s:State){
+ for(const d of s.sessions){
+  if(!d.counts)continue;
+  const kept=cleanCounts(d.counts,Object.keys(d.marks));
+  if(Object.keys(kept).length)d.counts=kept;else delete d.counts;
+ }
+}
 export type State={demo?:boolean,title:string,students:Student[],groups:Group[],sessions:Session[]};
 // Defaults are local form values; a class must explicitly submit before anything is saved.
 export function attendanceDraft(session?:Session):Record<string,Status>{
@@ -58,7 +77,8 @@ export function syncFutureSessions(s:State,today=courseToday()){
   d.roster=active.map(p=>({...p}));
  }
 }
-export function mutate(s:State,b:any,group?:Group):void {
+export function mutate(s:State,b:any,group?:Group):void {apply(s,b,group);pruneCounts(s);}
+function apply(s:State,b:any,group?:Group):void {
  const find=()=>{const d=s.sessions.find(x=>x.date===b.date);if(!d)throw Error('Termin nicht gefunden.');return d;};
  if(group){
   if(b.action!=='submit')throw Error('Nur die eigene Klassenmeldung ist erlaubt.');
@@ -66,7 +86,8 @@ export function mutate(s:State,b:any,group?:Group):void {
   const ids=d.roster.filter(x=>x.group===group.id).map(x=>x.id);
   if(!ids.length)throw Error('Für diese Klasse sind keine Schüler zugeteilt.');
   if(!b.marks||Object.keys(b.marks).length!==ids.length||ids.some(id=>!['anwesend','abwesend','entschuldigt'].includes(b.marks[id])))throw Error('Bitte für jeden Schüler einen Status wählen.');
-  ids.forEach(id=>d.marks[id]=b.marks[id]);d.reports[group.id]=new Date().toISOString();return;
+  const counts={...d.counts||{}};ids.forEach(id=>{d.marks[id]=b.marks[id];delete counts[id];});Object.assign(counts,cleanCounts(b.counts,ids));d.counts=counts;
+  d.reports[group.id]=new Date().toISOString();return;
  }
  switch(b.action){
  case 'editClassStudents':{
@@ -167,5 +188,5 @@ export function mutate(s:State,b:any,group?:Group):void {
  default:throw Error('Unbekannte Aktion.');
  }
 }
-export function groupView(s:State,g:Group):State{return {title:s.title,groups:[{id:g.id,name:displayClassName(g.name),leader:g.leader,leaderId:g.leaderId}],students:s.students.filter(x=>x.group===g.id&&!x.archived),sessions:s.sessions.filter(d=>d.roster.some(p=>p.group===g.id)).map(d=>{const roster=orderedRoster(s,d.roster.filter(p=>p.group===g.id));return {...d,roster,marks:Object.fromEntries(roster.filter(p=>d.marks[p.id]).map(p=>[p.id,d.marks[p.id]])),reports:d.reports[g.id]?{[g.id]:d.reports[g.id]}:{}};})};}
+export function groupView(s:State,g:Group):State{return {title:s.title,groups:[{id:g.id,name:displayClassName(g.name),leader:g.leader,leaderId:g.leaderId}],students:s.students.filter(x=>x.group===g.id&&!x.archived),sessions:s.sessions.filter(d=>d.roster.some(p=>p.group===g.id)).map(d=>{const roster=orderedRoster(s,d.roster.filter(p=>p.group===g.id));const counts=cleanCounts(d.counts,roster.filter(p=>d.marks[p.id]).map(p=>p.id)),{counts:_,...day}=d;return {...day,roster,marks:Object.fromEntries(roster.filter(p=>d.marks[p.id]).map(p=>[p.id,d.marks[p.id]])),reports:d.reports[g.id]?{[g.id]:d.reports[g.id]}:{},...(Object.keys(counts).length?{counts}:{})};})};}
 

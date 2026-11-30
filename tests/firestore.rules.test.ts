@@ -217,6 +217,20 @@ test('complete enum-validated submissions require a server timestamp',async()=>{
  await assertSucceeds(updateDoc(ref,{marks:{[student]:'anwesend'},reportedAt:serverTimestamp()}));
  const own=await ownerRead(ownerDb,courseId);assert.equal(own.state.sessions[0].marks[student],'anwesend');
 });
+test('optional digit counts are limited to the own roster and reach the owner',async()=>{
+ const ref=doc(groupDb,'channels',firstHash,'lessons',day);
+ await assertFails(updateDoc(ref,{marks:{[student]:'anwesend'},counts:{[secondStudent]:'4'},reportedAt:serverTimestamp()}));
+ await assertFails(updateDoc(ref,{marks:{[student]:'anwesend'},counts:'4',reportedAt:serverTimestamp()}));
+ await assertSucceeds(submitClassReport(groupDb,firstHash,courseId,day,{[student]:'anwesend'},{[student]:'17'}));
+ assert.deepEqual((await getDoc(ref)).data()!.counts,{[student]:'17'});
+ await assert.rejects(submitClassReport(groupDb,firstHash,courseId,day,{[student]:'anwesend'},{[student]:'1x'}));
+ let own=await ownerRead(ownerDb,courseId);assert.equal(own.state.sessions[0].counts?.[student],'17');
+ await assertSucceeds(ownerAction(ownerDb,'owner',{action:'title',title:'With counts'},courseId));
+ own=await ownerRead(ownerDb,courseId);assert.equal(own.state.sessions[0].counts?.[student],'17','owner writes keep the number');
+ await assertSucceeds(submitClassReport(groupDb,firstHash,courseId,day,{[student]:'anwesend'}));
+ assert.ok(!('counts' in (await getDoc(ref)).data()!),'empty submission removes the field');
+ await assertSucceeds(ownerAction(ownerDb,'owner',{action:'title',title:'Mein Wochenkurs'},courseId));
+});
 test('seven-group owner edits preserve concurrent reports and separate course data',async()=>{
  await Promise.all([
   updateDoc(doc(groupDb,'channels',firstHash,'lessons',day),{marks:{[student]:'abwesend'},reportedAt:serverTimestamp()}),

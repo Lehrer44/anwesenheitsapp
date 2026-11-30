@@ -1,4 +1,4 @@
-import {groupedStudents,type State} from './model.ts';
+import {countPattern,groupedStudents,type State} from './model.ts';
 const enc=new TextEncoder();
 const xml=(x:string)=>x.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 function crc(data:Uint8Array){let c=0xffffffff;for(const x of data){c^=x;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;}
@@ -36,7 +36,7 @@ export function makeXlsx(s:State,from='',to='',labels:{absent?:string,excused?:s
    const last=i===g.students.length-1;
    const grid=last?borderId.bottom:borderId.grid;
    const row:Cell[]=[{value:i+1,style:style(1,fill,last?borderId.numberBottom:borderId.number)},{value:p.name+(p.archived?' (archiviert)':''),style:style(leader?1:0,fill,grid,0,'general')}];
-   let absenceCount=0;
+   let absenceCount=0,numbered=false,absentNumbered=false;
    for(const d of ds){
     const enrolled=d.roster.some(x=>x.id===p.id),status=d.marks[p.id];
     let value='',font=0,background=0;
@@ -45,17 +45,20 @@ export function makeXlsx(s:State,from='',to='',labels:{absent?:string,excused?:s
     else if(status==='abwesend'){value=absent;font=2;background=2;absenceCount++;}
     else if(status==='entschuldigt'){value=excused;font=2;background=3;}
     else if(status!=='anwesend')value='?';
+    // The optional number is a second line below the status text (present cells show only the number).
+    const count=enrolled&&!d.cancelled&&status?d.counts?.[p.id]:undefined;
+    if(count&&countPattern.test(count)){value=value?value+'\n'+count:count;numbered=true;if(status==='abwesend')absentNumbered=true;}
     row.push({value,style:style(font,background,grid)});
    }
    // Escape COUNTIF wildcards and Excel string quotes. Labels remain literal cell text.
    // Empty or ambiguous custom labels cannot be counted reliably from the visible cells.
-   const countable=absent!==''&&!Number.isFinite(Number(absent))&&![excused,'X','?',...ds.filter(d=>d.cancelled).map(d=>'Ausfall: '+d.cancelled)].some(value=>value.toLowerCase()===absent.toLowerCase());
+   const countable=!absentNumbered&&absent!==''&&!Number.isFinite(Number(absent))&&![excused,'X','?',...ds.filter(d=>d.cancelled).map(d=>'Ausfall: '+d.cancelled)].some(value=>value.toLowerCase()===absent.toLowerCase());
    const criterion=(/^[=<>]/.test(absent)?'=':'')+absent.replace(/[~*?]/g,'~$&').replace(/"/g,'""');
    row.push({value:absenceCount,style:style(0,0,last?borderId.counterBottom:borderId.counter),formula:ds.length&&countable?`COUNTIF(C${rows.length+1}:${col(lastColumn-1)}${rows.length+1},"${criterion}")`:undefined});
-   rows.push(row);
+   rows.push(numbered?Object.assign(row,{tall:true}):row);
   }
  }
- const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0" rightToLeft="1"><pane xSplit="2" ySplit="1" topLeftCell="C2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="4" customWidth="1"/><col min="2" max="2" width="18" customWidth="1"/>${ds.length?`<col min="3" max="${lastColumn}" width="10.77734375" customWidth="1"/>`:''}<col min="${lastColumn+1}" max="${lastColumn+1}" width="4.5546875" customWidth="1"/></cols><sheetData>${rows.map((r,i)=>`<row r="${i+1}" ht="22.05" customHeight="1">${r.map((c,j)=>`<c r="${col(j)}${i+1}" s="${c.style}"${typeof c.value==='number'?'':' t="inlineStr"'}>${c.formula?`<f>${xml(c.formula)}</f>`:''}${typeof c.value==='number'?`<v>${c.value}</v>`:`<is><t xml:space="preserve">${xml(c.value)}</t></is>`}</c>`).join('')}</row>`).join('')}</sheetData>${merges.length?`<mergeCells count="${merges.length}">${merges.map(ref=>`<mergeCell ref="${ref}"/>`).join('')}</mergeCells>`:''}<pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+ const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0" rightToLeft="1"><pane xSplit="2" ySplit="1" topLeftCell="C2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="4" customWidth="1"/><col min="2" max="2" width="18" customWidth="1"/>${ds.length?`<col min="3" max="${lastColumn}" width="10.77734375" customWidth="1"/>`:''}<col min="${lastColumn+1}" max="${lastColumn+1}" width="4.5546875" customWidth="1"/></cols><sheetData>${rows.map((r,i)=>`<row r="${i+1}" ht="${(r as {tall?:boolean}).tall?'33':'22.05'}" customHeight="1">${r.map((c,j)=>`<c r="${col(j)}${i+1}" s="${c.style}"${typeof c.value==='number'?'':' t="inlineStr"'}>${c.formula?`<f>${xml(c.formula)}</f>`:''}${typeof c.value==='number'?`<v>${c.value}</v>`:`<is><t xml:space="preserve">${xml(c.value)}</t></is>`}</c>`).join('')}</row>`).join('')}</sheetData>${merges.length?`<mergeCells count="${merges.length}">${merges.map(ref=>`<mergeCell ref="${ref}"/>`).join('')}</mergeCells>`:''}<pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/></worksheet>`;
  const line=(side:string,width:string)=>`<${side} style="${width}"><color rgb="FF000000"/></${side}>`;
  const border=(left:string,right:string,top:string,bottom:string)=>`<border>${line('left',left)}${line('right',right)}${line('top',top)}${line('bottom',bottom)}<diagonal/></border>`;
  const borders=['<border><left/><right/><top/><bottom/><diagonal/></border>',border('thin','thin','thin','thin'),border('medium','thin','thin','thin'),border('medium','medium','thin','thin'),border('medium','none','medium','medium'),border('none','none','medium','medium'),border('none','medium','medium','medium'),border('thin','thin','thin','medium'),border('medium','thin','thin','medium'),border('medium','medium','thin','medium')];
